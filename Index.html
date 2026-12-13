@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070b14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Edith PWA Assistant created by Sourav Karmakar" />
+  <title>Edith — Created by Sourav Karmakar</title>
+
+  <!-- Load Tailwind CSS for responsive layout & utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            hudbg: '#060a13',
+            hudpanel: '#0c1324',
+            neoncyan: '#00f0ff',
+            neonpurple: '#9d4edd',
+            neongreen: '#00f59b',
+            neonamber: '#ffb703'
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Dynamic PWA Manifest Data URI will be injected cleanly via JS as well as linked here -->
+  <link id="pwa-manifest-link" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Edith%22%2C%22short_name%22%3A%22Edith%22%2C%22description%22%3A%22Edith%20PWA%20Assistant%20created%20by%20Sourav%20Karmakar%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23060a13%22%2C%22theme_color%22%3A%22%23070b14%22%7D" />
+
+  <style>
+    /* Custom HUD Aesthetics, Animations & Give-Pulse Effects */
+    :root {
+      --cyan: #00f0ff;
+      --purple: #9d4edd;
+      --green: #00f59b;
+      --amber: #ffb703;
+      --bg-dark: #060a13;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: #e6f1ff;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(0, 240, 255, 0.08), transparent 35%),
+        radial-gradient(circle at 85% 20%, rgba(157, 78, 221, 0.09), transparent 38%),
+        linear-gradient(to bottom, rgba(6, 10, 19, 0.96), rgba(4, 7, 14, 1));
+      min-height: 100vh;
+    }
+
+    /* Subtle HUD scanline grid overlay */
+    .hud-grid-bg {
+      background-size: 28px 28px;
+      background-image:
+        linear-gradient(to right, rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+    }
+
+    @keyframes hudPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(0, 240, 255, 0.45), inset 0 0 12px rgba(0, 240, 255, 0.12);
+      }
+      50% {
+        box-shadow: 0 0 18px 4px rgba(0, 240, 255, 0.25), inset 0 0 20px rgba(0, 240, 255, 0.22);
+      }
+    }
+
+    @keyframes giveWave {
+      0% {
+        transform: scale(0.96);
+        box-shadow: 0 0 0 0 rgba(0, 245, 155, 0.75), 0 0 24px rgba(0, 245, 155, 0.45);
+      }
+      50% {
+        transform: scale(1.02);
+        box-shadow: 0 0 0 12px rgba(0, 245, 155, 0), 0 0 32px rgba(0, 245, 155, 0.65);
+      }
+      100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(0, 245, 155, 0), 0 0 12px rgba(0, 240, 255, 0.2);
+      }
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .hud-pulse {
+      animation: hudPulse 2.8s infinite ease-in-out;
+    }
+
+    .give-active {
+      animation: giveWave 0.75s ease-out;
+      border-color: rgba(0, 245, 155, 0.85) !important;
+      background: linear-gradient(135deg, rgba(0, 245, 155, 0.16), rgba(0, 240, 255, 0.08)) !important;
+    }
+
+    .hud-ring-spin {
+      animation: spinSlow 14s linear infinite;
+    }
+
+    /* Square Badge / Tile styling */
+    .square-badge {
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .square-tile {
+      border-radius: 16px;
+      transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+
+    .square-tile:active {
+      transform: scale(0.97);
+    }
+
+    /* Custom scrollbar for log feed */
+    .hud-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .hud-scroll::-webkit-scrollbar-track {
+      background: rgba(12, 19, 36, 0.5);
+      border-radius: 9999px;
+    }
+    .hud-scroll::-webkit-scrollbar-thumb {
+      background: rgba(0, 240, 255, 0.28);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="hud-grid-bg antialiased selection:bg-cyan-400 selection:text-slate-950">
+
+  <!-- Main Responsive Container -->
+  <div id="app" class="w-full max-w-5xl mx-auto px-4 py-5 sm:px-6 sm:py-7 flex flex-col gap-5">
+
+    <!-- Top HUD Header -->
+    <header class="rounded-2xl bg-slate-900/80 border border-cyan-400/25 p-4 sm:p-5 backdrop-blur-md shadow-[0_0_30px_rgba(0,240,255,0.08)] flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <!-- Animated Square HUD Emblem -->
+        <div class="relative w-14 h-14 sm:w-16 sm:h-16 shrink-0">
+          <div class="absolute inset-0 rounded-2xl border border-cyan-400/40 hud-ring-spin"></div>
+          <div class="w-full h-full rounded-2xl bg-gradient-to-br from-cyan-500/20 via-slate-900 to-purple-600/20 border border-cyan-300/40 flex items-center justify-center hud-pulse">
+            <!-- Inline SVG Edith Core Icon -->
+            <svg class="w-8 h-8 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+              <circle cx="12" cy="12" r="3.5"></circle>
+              <path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path>
+            </svg>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-wider text-white">
+              EDITH
+            </h1>
+            <span class="px-2.5 py-0.5 text-[11px] font-mono uppercase tracking-widest rounded-lg bg-cyan-400/15 text-cyan-300 border border-cyan-400/30">
+              PWA HUD v2.4
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-cyan-200/80 mt-0.5">
+            Created by <span class="font-semibold text-white">Sourav Karmakar</span> • Tactical Assistant &amp; Live Grid
+          </p>
+        </div>
+      </div>
+
+      <!-- Status Indicators & Install Action -->
+      <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2.5">
+        <div id="network-status" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/80 border border-emerald-400/30 text-xs font-mono text-emerald-300">
+          <span class="w-2.5 h-2.5 rounded-sm bg-emerald-400 animate-ping"></span>
+          <span id="network-status-text">ONLINE // READY</span>
+        </div>
+
+        <button
+          id="install-pwa-btn"
+          type="button"
+          class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500/25 to-purple-500/25 hover:from-cyan-500/40 hover:to-purple-500/40 border border-cyan-300/50 text-xs sm:text-sm font-semibold text-cyan-100 flex items-center gap-2 transition cursor-pointer shadow-[0_0_16px_rgba(0,240,255,0.18)]"
+          title="Install Edith on Android Home Screen"
+        >
+          <!-- Plus Icon -->
+          <svg class="w-4 h-4 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>Install App</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Command / Quick-Action Bar -->
+    <section aria-label="Command Bar" class="rounded-2xl bg-slate-900/80 border border-cyan-400/25 p-4 sm:p-5 backdrop-blur-md">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-md bg-cyan-400/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300 font-mono text-xs font-bold">&gt;_</span>
+          <h2 class="text-sm sm:text-base font-bold tracking-wide text-cyan-100 uppercase">
+            Edith Command &amp; Give Trigger Bar
+          </h2>
+        </div>
+        <span class="text-[11px] font-mono text-slate-400">
+          Saved automatically in localStorage
+        </span>
+      </div>
+
+      <form id="command-form" class="flex flex-col sm:flex-row gap-2.5">
+        <input
+          id="command-input"
+          type="text"
+          autocomplete="off"
+          placeholder="Type a command or note (e.g., 'give shield boost', 'scan perimeter', 'remind Sourav')..."
+          class="flex-1 w-full rounded-xl bg-slate-950/90 border border-slate-700/80 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25 outline-none px-4 py-3 text-sm text-white placeholder-slate-400 transition"
+        />
+        <div class="flex gap-2">
+          <button
+            type="submit"
+            class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-sm flex items-center justify-center gap-1.5 transition cursor-pointer shadow-[0_0_20px_rgba(0,240,255,0.35)]"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Send / Add</span>
+          </button>
+
+          <button
+            id="give-pulse-btn"
+            type="button"
+            class="px-4 py-3 rounded-xl bg-emerald-400/15 hover:bg-emerald-400/25 border border-emerald-400/50 text-emerald-200 font-bold text-sm flex items-center justify-center gap-1.5 transition cursor-pointer"
+            title="Trigger Give Pulse Effect"
+          >
+            <svg class="w-4 h-4 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+            <span>Give</span>
+          </button>
+        </div>
+      </form>
+
+      <!-- Live Feedback / Status Banner -->
+      <div id="status-banner" class="mt-3 rounded-xl bg-slate-950/75 border border-slate-800 px-3.5 py-2.5 text-xs sm:text-sm text-cyan-200 flex items-center justify-between gap-2">
+        <span id="status-message">Edith online. Ready for commands from Sourav Karmakar.</span>
+        <span id="pulse-counter" class="font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 shrink-0">
+          GIVE: 0
+        </span>
+      </div>
+    </section>
+
+    <!-- Square Action Tiles Grid + Add New Square Tile (+) -->
+    <section aria-label="Square Action Tiles" class="rounded-2xl bg-slate-900/80 border border-cyan-400/25 p-4 sm:p-5 backdrop-blur-md">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold tracking-wide text-white uppercase flex items-center gap-2">
+            <span class="w-3 h-3 rounded-sm bg-cyan-400 inline-block"></span>
+            Square Control Tiles &amp; Give Matrix
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Tap any square tile to trigger a glow/give pulse, or tap <span class="text-cyan-300 font-semibold">+</span> to add a new tile.
+          </p>
+        </div>
+
+        <button
+          id="open-add-tile-btn"
+          type="button"
+          class="px-3.5 py-2 rounded-xl bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-400/45 text-cyan-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition cursor-pointer"
+        >
+          <svg class="w-4 h-4 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>New Square Tile</span>
+        </button>
+      </div>
+
+      <!-- Inline Add Tile Form (Hidden until '+' clicked) -->
+      <div id="add-tile-panel" class="hidden mb-4 rounded-xl bg-slate-950/90 border border-cyan-400/35 p-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input
+            id="new-tile-title"
+            type="text"
+            placeholder="Tile Title (e.g. Give Energy)"
+            class="rounded-xl bg-slate-900 border border-slate-700 focus:border-cyan-400 outline-none px-3 py-2 text-sm text-white"
+          />
+          <input
+            id="new-tile-tag"
+            type="text"
+            placeholder="Tag / Action (e.g. GIVE / SYNC)"
+            class="rounded-xl bg-slate-900 border border-slate-700 focus:border-cyan-400 outline-none px-3 py-2 text-sm text-white"
+          />
+          <div class="flex gap-2">
+            <button
+              id="save-tile-btn"
+              type="button"
+              class="flex-1 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm px-3 py-2 transition cursor-pointer"
+            >
+              Save Tile
+            </button>
+            <button
+              id="cancel-tile-btn"
+              type="button"
+              class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm px-3 py-2 transition cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Responsive Grid of Square Tiles -->
+      <div id="tiles-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 sm:gap-4">
+        <!-- Populated dynamically via JavaScript from localStorage -->
+      </div>
+    </section>
+
+    <!-- Bottom Split: Saved Notes / Commands & System Telemetry -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
+      <!-- Saved Notes & Commands -->
+      <div class="lg:col-span-2 rounded-2xl bg-slate-900/80 border border-cyan-400/25 p-4 sm:p-5 backdrop-blur-md flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm sm:text-base font-bold tracking-wide text-white uppercase flex items-center gap-2">
+            <span class="w-5 h-5 rounded-md bg-purple-500/20 border border-purple-400/40 text-purple-300 flex items-center justify-center text-xs font-bold">+</span>
+            Saved Commands &amp; Notes
+          </h2>
+          <button
+            id="clear-notes-btn"
+            type="button"
+            class="text-xs font-mono text-rose-300 hover:text-rose-200 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-400/25 transition cursor-pointer"
+          >
+            Clear List
+          </button>
+        </div>
+
+        <ul id="notes-list" class="space-y-2.5 max-h-64 overflow-y-auto hud-scroll pr-1">
+          <!-- Populated dynamically via JS -->
+        </ul>
+      </div>
+
+      <!-- Square Status & Attribution Card -->
+      <div class="rounded-2xl bg-slate-900/80 border border-cyan-400/25 p-4 sm:p-5 backdrop-blur-md flex flex-col justify-between gap-4">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold tracking-wide text-white uppercase mb-3">
+            HUD Core Badges
+          </h2>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="p-3 rounded-xl bg-slate-950/80 border border-cyan-400/25 flex flex-col items-center text-center">
+              <div class="square-badge w-10 h-10 bg-cyan-400/15 border border-cyan-400/40 text-cyan-300 font-mono font-bold text-sm mb-2">
+                +
+              </div>
+              <span class="text-xs font-semibold text-white">Plus Nodes</span>
+              <span id="stat-tiles-count" class="text-[11px] font-mono text-cyan-300 mt-0.5">0 Tiles</span>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-950/80 border border-emerald-400/25 flex flex-col items-center text-center">
+              <div class="square-badge w-10 h-10 bg-emerald-400/15 border border-emerald-400/40 text-emerald-300 font-mono font-bold text-sm mb-2">
+                G
+              </div>
+              <span class="text-xs font-semibold text-white">Give Pulse</span>
+              <span id="stat-give-count" class="text-[11px] font-mono text-emerald-300 mt-0.5">0 Triggers</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-3.5 text-xs text-slate-300 space-y-1">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-cyan-300">System Attribution</div>
+          <p>Assistant: <strong class="text-white">Edith</strong></p>
+          <p>Creator: <strong class="text-white">Sourav Karmakar</strong></p>
+          <p class="text-[11px] text-slate-400 pt-1">
+            Tip: In Android Chrome, open menu (⋮) &rarr; <strong>Add to Home screen</strong> or <strong>Install app</strong>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="text-center text-xs text-slate-400 py-2">
+      Edith PWA • Crafted for <span class="text-cyan-300 font-medium">Sourav Karmakar</span> • Single-File <code class="text-cyan-200">index.html</code>
+    </footer>
+  </div>
+
+  <!-- Non-blocking Toast / Message Box -->
+  <div
+    id="hud-toast"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-5 right-5 z-50 max-w-xs sm:max-w-sm translate-y-20 opacity-0 pointer-events-none transition-all duration-300 rounded-xl bg-slate-900/95 border border-cyan-400/50 px-4 py-3 text-xs sm:text-sm text-white shadow-[0_0_25px_rgba(0,240,255,0.25)]"
+  >
+    <span id="hud-toast-text">Ready</span>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Storage keys for persistent Edith state
+      const STORAGE_KEYS = {
+        TILES: 'edith_pwa_tiles_v1',
+        NOTES: 'edith_pwa_notes_v1',
+        GIVE_COUNT: 'edith_pwa_give_count_v1'
+      };
+
+      // Default square tiles including plus (+) & give triggers
+      const DEFAULT_TILES = [
+        {
+          id: 'tile-give-core',
+          title: 'Give Pulse',
+          tag: 'GIVE',
+          accent: 'emerald',
+          count: 0
+        },
+        {
+          id: 'tile-plus-scan',
+          title: 'Plus Scan',
+          tag: '+ HUD',
+          accent: 'cyan',
+          count: 0
+        },
+        {
+          id: 'tile-square-sync',
+          title: 'Square Link',
+          tag: 'SYNC',
+          accent: 'purple',
+          count: 0
+        },
+        {
+          id: 'tile-edith-core',
+          title: 'Edith Core',
+          tag: 'ACTIVE',
+          accent: 'amber',
+          count: 0
+        }
+      ];
+
+      const DEFAULT_NOTES = [
+        {
+          id: 'note-init-1',
+          text: 'Edith initialized for Sourav Karmakar — Square & Give HUD active.',
+          time: 'System Ready'
+        }
+      ];
+
+      // Safe localStorage helpers with try/catch
+      function readStorage(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return fallback;
+          const parsed = JSON.parse(raw);
+          return parsed ?? fallback;
+        } catch (err) {
+          console.warn('Storage read fallback for', key, err);
+          return fallback;
+        }
+      }
+
+      function writeStorage(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch (err) {
+          console.warn('Storage write error for', key, err);
+        }
+      }
+
+      // Application State
+      let state = {
+        tiles: readStorage(STORAGE_KEYS.TILES, DEFAULT_TILES),
+        notes: readStorage(STORAGE_KEYS.NOTES, DEFAULT_NOTES),
+        giveCount: Number(readStorage(STORAGE_KEYS.GIVE_COUNT, 0)) || 0,
+        deferredInstallPrompt: null
+      };
+
+      // DOM References
+      const tilesGrid = document.getElementById('tiles-grid');
+      const notesList = document.getElementById('notes-list');
+      const commandForm = document.getElementById('command-form');
+      const commandInput = document.getElementById('command-input');
+      const statusMessage = document.getElementById('status-message');
+      const statusBanner = document.getElementById('status-banner');
+      const pulseCounter = document.getElementById('pulse-counter');
+      const statTilesCount = document.getElementById('stat-tiles-count');
+      const statGiveCount = document.getElementById('stat-give-count');
+      const givePulseBtn = document.getElementById('give-pulse-btn');
+      const openAddTileBtn = document.getElementById('open-add-tile-btn');
+      const addTilePanel = document.getElementById('add-tile-panel');
+      const newTileTitle = document.getElementById('new-tile-title');
+      const newTileTag = document.getElementById('new-tile-tag');
+      const saveTileBtn = document.getElementById('save-tile-btn');
+      const cancelTileBtn = document.getElementById('cancel-tile-btn');
+      const clearNotesBtn = document.getElementById('clear-notes-btn');
+      const installPwaBtn = document.getElementById('install-pwa-btn');
+      const networkStatus = document.getElementById('network-status');
+      const networkStatusText = document.getElementById('network-status-text');
+      const toastEl = document.getElementById('hud-toast');
+      const toastText = document.getElementById('hud-toast-text');
+
+      let toastTimeout = null;
+
+      // Non-blocking HUD message box (never uses alert/confirm)
+      function showToast(msg) {
+        if (!toastEl || !toastText) return;
+        toastText.textContent = msg;
+        toastEl.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+        toastEl.classList.add('translate-y-0', 'opacity-100');
+
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toastEl.classList.remove('translate-y-0', 'opacity-100');
+          toastEl.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+        }, 2800);
+      }
+
+      function updateStatus(msg, isGive = false) {
+        statusMessage.textContent = msg;
+        pulseCounter.textContent = `GIVE: ${state.giveCount}`;
+        statGiveCount.textContent = `${state.giveCount} ${state.giveCount === 1 ? 'Trigger' : 'Triggers'}`;
+        statTilesCount.textContent = `${state.tiles.length} ${state.tiles.length === 1 ? 'Tile' : 'Tiles'}`;
+
+        if (isGive) {
+          statusBanner.classList.remove('give-active');
+          void statusBanner.offsetWidth; // reflow for animation replay
+          statusBanner.classList.add('give-active');
+        }
+      }
+
+      function triggerGivePulse(sourceLabel = 'Edith Give Core') {
+        state.giveCount += 1;
+        writeStorage(STORAGE_KEYS.GIVE_COUNT, state.giveCount);
+
+        givePulseBtn.classList.remove('give-active');
+        void givePulseBtn.offsetWidth;
+        givePulseBtn.classList.add('give-active');
+
+        const text = `GIVE PULSE #${state.giveCount} activated via ${sourceLabel} for Sourav Karmakar.`;
+        updateStatus(text, true);
+        showToast(text);
+      }
+
+      function escapeHTML(str) {
+        const div = document.createElement('div');
+        div.textContent = String(str ?? '');
+        return div.innerHTML;
+      }
+
+      function getAccentClasses(accent) {
+        switch (accent) {
+          case 'emerald':
+            return {
+              border: 'border-emerald-400/35 hover:border-emerald-300',
+              badge: 'bg-emerald-400/15 border-emerald-400/40 text-emerald-300',
+              tag: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
+            };
+          case 'purple':
+            return {
+              border: 'border-purple-400/35 hover:border-purple-300',
+              badge: 'bg-purple-400/15 border-purple-400/40 text-purple-300',
+              tag: 'bg-purple-500/15 text-purple-300 border-purple-400/30'
+            };
+          case 'amber':
+            return {
+              border: 'border-amber-400/35 hover:border-amber-300',
+              badge: 'bg-amber-400/15 border-amber-400/40 text-amber-300',
+              tag: 'bg-amber-500/15 text-amber-300 border-amber-400/30'
+            };
+          default:
+            return {
+              border: 'border-cyan-400/35 hover:border-cyan-300',
+              badge: 'bg-cyan-400/15 border-cyan-400/40 text-cyan-300',
+              tag: 'bg-cyan-500/15 text-cyan-300 border-cyan-400/30'
+            };
+        }
+      }
+
+      // Render Square Tiles + trailing '+' Quick Add Square Tile
+      function renderTiles() {
+        tilesGrid.innerHTML = '';
+
+        state.tiles.forEach((tile) => {
+          const palette = getAccentClasses(tile.accent);
+          const card = document.createElement('div');
+          card.dataset.tileId = tile.id;
+          card.className = `square-tile bg-slate-950/85 border ${palette.border} p-3.5 sm:p-4 flex flex-col justify-between gap-3 cursor-pointer select-none shadow-[0_0_16px_rgba(0,0,0,0.35)]`;
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="square-badge w-11 h-11 sm:w-12 sm:h-12 ${palette.badge} font-mono font-extrabold text-lg">
+                +
+              </div>
+              <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md border ${palette.tag}">
+                ${escapeHTML(tile.tag || 'GIVE')}
+              </span>
+            </div>
+
+            <div>
+              <div class="text-sm sm:text-base font-bold text-white leading-snug">
+                ${escapeHTML(tile.title)}
+              </div>
+              <div class="mt-1 flex items-center justify-between text-[11px] font-mono text-slate-400">
+                <span>Tap to Give</span>
+                <span class="text-cyan-300 font-semibold">${Number(tile.count || 0)}x</span>
+              </div>
+            </div>
+          `;
+
+          card.addEventListener('click', () => {
+            tile.count = Number(tile.count || 0) + 1;
+            writeStorage(STORAGE_KEYS.TILES, state.tiles);
+            renderTiles();
+
+            const matchedEl = tilesGrid.querySelector(`[data-tile-id="${tile.id}"]`);
+            if (matchedEl) {
+              matchedEl.classList.remove('give-active');
+              void matchedEl.offsetWidth;
+              matchedEl.classList.add('give-active');
+            }
+
+            triggerGivePulse(tile.title);
+          });
+
+          tilesGrid.appendChild(card);
+        });
+
+        // Always append a dedicated Square '+' Quick-Create Tile at the end of the grid
+        const addSquare = document.createElement('button');
+        addSquare.type = 'button';
+        addSquare.className = 'square-tile bg-slate-950/50 hover:bg-cyan-500/10 border border-dashed border-cyan-400/45 hover:border-cyan-300 p-4 flex flex-col items-center justify-center gap-2 text-center cursor-pointer min-h-[132px] transition';
+        addSquare.innerHTML = `
+          <div class="square-badge w-11 h-11 bg-cyan-400/15 border border-cyan-400/40 text-cyan-300 text-2xl font-light">
+            +
+          </div>
+          <span class="text-xs font-semibold text-cyan-200">Add Square Tile</span>
+        `;
+        addSquare.addEventListener('click', () => {
+          addTilePanel.classList.remove('hidden');
+          newTileTitle.focus();
+        });
+
+        tilesGrid.appendChild(addSquare);
+        statTilesCount.textContent = `${state.tiles.length} ${state.tiles.length === 1 ? 'Tile' : 'Tiles'}`;
+      }
+
+      // Render Saved Commands / Notes
+      function renderNotes() {
+        notesList.innerHTML = '';
+
+        if (!state.notes.length) {
+          const empty = document.createElement('li');
+          empty.className = 'rounded-xl bg-slate-950/70 border border-slate-800 px-4 py-3 text-xs text-slate-400';
+          empty.textContent = 'No saved commands or notes yet. Use the bar above or tap any square tile.';
+          notesList.appendChild(empty);
+          return;
+        }
+
+        state.notes.forEach((item) => {
+          const li = document.createElement('li');
+          li.className = 'rounded-xl bg-slate-950/85 border border-slate-800/90 hover:border-cyan-400/35 px-3.5 py-2.5 flex items-start justify-between gap-3 transition';
+          li.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <p class="text-xs sm:text-sm text-white break-words">${escapeHTML(item.text)}</p>
+              <span class="text-[10px] font-mono text-cyan-400/80">${escapeHTML(item.time)}</span>
+            </div>
+            <button
+              type="button"
+              data-delete-note="${escapeHTML(item.id)}"
+              class="text-xs font-mono text-slate-400 hover:text-rose-300 px-2 py-1 rounded-md hover:bg-rose-500/10 transition cursor-pointer shrink-0"
+              title="Remove item"
+            >
+              &times;
+            </button>
+          `;
+
+          const delBtn = li.querySelector('[data-delete-note]');
+          delBtn.addEventListener('click', () => {
+            state.notes = state.notes.filter((n) => n.id !== item.id);
+            writeStorage(STORAGE_KEYS.NOTES, state.notes);
+            renderNotes();
+            showToast('Removed entry from Edith memory.');
+          });
+
+          notesList.appendChild(li);
+        });
+      }
+
+      // Add a new note/command to persistent storage
+      function addNote(rawText) {
+        const clean = String(rawText || '').trim();
+        if (!clean) {
+          showToast('Please enter a command or note first.');
+          return;
+        }
+
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        state.notes.unshift({
+          id: 'note-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          text: clean,
+          time: `Saved at ${timeStr}`
+        });
+
+        writeStorage(STORAGE_KEYS.NOTES, state.notes);
+        renderNotes();
+
+        const lower = clean.toLowerCase();
+        if (lower.includes('give')) {
+          triggerGivePulse(`Command: "${clean}"`);
+        } else {
+          updateStatus(`Edith stored command: "${clean}"`, false);
+          showToast('Saved to Edith local storage.');
+        }
+      }
+
+      // Event Listeners
+      commandForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        addNote(commandInput.value);
+        commandInput.value = '';
+        commandInput.focus();
+      });
+
+      givePulseBtn.addEventListener('click', () => {
+        triggerGivePulse('Quick Give Button');
+      });
+
+      openAddTileBtn.addEventListener('click', () => {
+        addTilePanel.classList.toggle('hidden');
+        if (!addTilePanel.classList.contains('hidden')) {
+          newTileTitle.focus();
+        }
+      });
+
+      cancelTileBtn.addEventListener('click', () => {
+        addTilePanel.classList.add('hidden');
+        newTileTitle.value = '';
+        newTileTag.value = '';
+      });
+
+      saveTileBtn.addEventListener('click', () => {
+        const titleVal = newTileTitle.value.trim();
+        const tagVal = (newTileTag.value.trim() || 'GIVE').toUpperCase();
+
+        if (!titleVal) {
+          showToast('Enter a title for the new square tile.');
+          newTileTitle.focus();
+          return;
+        }
+
+        const accents = ['cyan', 'emerald', 'purple', 'amber'];
+        const chosenAccent = accents[state.tiles.length % accents.length];
+
+        state.tiles.push({
+          id: 'tile-' + Date.now(),
+          title: titleVal,
+          tag: tagVal,
+          accent: chosenAccent,
+          count: 0
+        });
+
+        writeStorage(STORAGE_KEYS.TILES, state.tiles);
+        renderTiles();
+
+        newTileTitle.value = '';
+        newTileTag.value = '';
+        addTilePanel.classList.add('hidden');
+        showToast(`Square tile "${titleVal}" added.`);
+      });
+
+      clearNotesBtn.addEventListener('click', () => {
+        state.notes = [];
+        writeStorage(STORAGE_KEYS.NOTES, state.notes);
+        renderNotes();
+        showToast('Cleared saved commands list.');
+      });
+
+      // Online / Offline status updates
+      function syncNetworkStatus() {
+        const online = navigator.onLine;
+        if (online) {
+          networkStatusText.textContent = 'ONLINE // PWA READY';
+          networkStatus.className = 'flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/80 border border-emerald-400/30 text-xs font-mono text-emerald-300';
+        } else {
+          networkStatusText.textContent = 'OFFLINE // LOCAL CACHE';
+          networkStatus.className = 'flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/80 border border-amber-400/35 text-xs font-mono text-amber-300';
+        }
+      }
+
+      window.addEventListener('online', syncNetworkStatus);
+      window.addEventListener('offline', syncNetworkStatus);
+
+      // PWA Install Prompt handling for Android Chrome
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        state.deferredInstallPrompt = e;
+        showToast('Edith is ready to install on your home screen!');
+      });
+
+      installPwaBtn.addEventListener('click', async () => {
+        if (state.deferredInstallPrompt) {
+          try {
+            state.deferredInstallPrompt.prompt();
+            const choice = await state.deferredInstallPrompt.userChoice;
+            state.deferredInstallPrompt = null;
+            if (choice && choice.outcome === 'accepted') {
+              showToast('Edith installed to home screen!');
+            } else {
+              showToast('Install dismissed. You can install anytime from Chrome menu (⋮).');
+            }
+          } catch (err) {
+            showToast('Open Chrome menu (⋮) -> Add to Home screen to install Edith.');
+          }
+        } else {
+          showToast('Android Chrome: tap menu (⋮) -> "Add to Home screen" or "Install app".');
+        }
+      });
+
+      // Inject rich PWA Manifest with inline SVG icon data URI
+      function setupManifest() {
+        try {
+          const svgIcon = encodeURIComponent(
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#060a13"/><rect x="14" y="14" width="164" height="164" rx="28" fill="none" stroke="#00f0ff" stroke-width="6"/><circle cx="96" cy="96" r="34" fill="none" stroke="#00f59b" stroke-width="8"/><text x="96" y="106" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-weight="bold" font-size="28">E</text></svg>`
+          );
+          const manifestObj = {
+            name: 'Edith — Sourav Karmakar',
+            short_name: 'Edith',
+            description: 'Edith PWA Assistant created by Sourav Karmakar',
+            start_url: './',
+            scope: './',
+            display: 'standalone',
+            background_color: '#060a13',
+            theme_color: '#070b14',
+            icons: [
+              {
+                src: `data:image/svg+xml,${svgIcon}`,
+                sizes: '192x192',
+                type: 'image/svg+xml',
+                purpose: 'any maskable'
+              }
+            ]
+          };
+          const manifestLink = document.getElementById('pwa-manifest-link');
+          if (manifestLink) {
+            manifestLink.setAttribute(
+              'href',
+              'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj))
+            );
+          }
+        } catch (err) {
+          console.warn('Manifest setup skipped:', err);
+        }
+      }
+
+      // Graceful inline Service Worker registration when served over HTTP/HTTPS
+      function registerInlineServiceWorker() {
+        if (!('serviceWorker' in navigator)) return;
+        if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') {
+          return;
+        }
+
+        const swCode = `
+          const CACHE_NAME = 'edith-pwa-cache-v1';
+          self.addEventListener('install', (event) => {
+            self.skipWaiting();
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {}))
+            );
+          });
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(self.clients.claim());
+          });
+          self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            event.respondWith(
+              fetch(event.request).catch(() => caches.match(event.request))
+            );
+          });
+        `;
+
+        try {
+          const blob = new Blob([swCode], { type: 'application/javascript' });
+          const swUrl = URL.createObjectURL(blob);
+          navigator.serviceWorker.register(swUrl).catch(() => {
+            // Gracefully ignore restricted cross-origin blob contexts
+          });
+        } catch (err) {
+          // Safe fallback without breaking app
+        }
+      }
+
+      // Initialize UI on DOM ready
+      window.addEventListener('DOMContentLoaded', () => {
+        setupManifest();
+        registerInlineServiceWorker();
+        syncNetworkStatus();
+        renderTiles();
+        renderNotes();
+        updateStatus(`Edith HUD active for Sourav Karmakar. ${state.giveCount} Give triggers logged.`, false);
+      });
+    })();
+  </script>
+</body>
+</html>
